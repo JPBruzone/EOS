@@ -1,4 +1,4 @@
-# Minimal Arch — prototipo inicial
+# EfficientOS — prototipo inicial
 
 Arch Linux + Hyprland, sin animaciones ni barra de estado, fondo negro y control por teclado.
 
