@@ -10,7 +10,7 @@ Escritorio minimalista reproducible para Arch Linux y CachyOS basado en Sway.
 
 ## Instalación
 
-    git clone https://github.com/Bruzone/EfficientOS.git
+    git clone https://github.com/JPBruzone/EfficientOS.git
     cd EfficientOS
     bash install.sh --choose-apps
 
