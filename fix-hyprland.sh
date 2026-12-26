@@ -10,12 +10,12 @@ mkdir -p "$HOME/.config/hypr"
 config_dir="$HOME/.config/hypr"
 for f in hyprland.conf hyprland.lua; do
   if [[ -f "$config_dir/$f" ]]; then
-    mv "$config_dir/$f" "$config_dir/$f.efficientos-backup-$(date +%Y%m%d%H%M%S)"
+    mv "$config_dir/$f" "$config_dir/$f.eos-backup-$(date +%Y%m%d%H%M%S)"
   fi
 done
 
 cat > "$config_dir/hyprland.lua" <<'LUA'
--- EfficientOS | Hyprland 0.57
+-- EOS | Hyprland 0.57
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 
 hl.config({

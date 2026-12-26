@@ -8,7 +8,7 @@ fi
 
 config_dir="$HOME/.config/hypr"
 mkdir -p "$config_dir"
-backup="$config_dir/backup-efficientos-$(date +%Y%m%d-%H%M%S)"
+backup="$config_dir/backup-eos-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$backup"
 for f in hyprland.lua hyprland.conf; do
   if [[ -f "$config_dir/$f" ]]; then
@@ -17,7 +17,7 @@ for f in hyprland.lua hyprland.conf; do
 done
 
 cat > "$config_dir/hyprland.lua" <<'LUA'
--- EfficientOS: atajos cotidianos inspirados en Omarchy, Hyprland 0.57.x
+-- EOS: atajos cotidianos inspirados en Omarchy, Hyprland 0.57.x
 -- Sin herramientas exclusivas de Omarchy ni servicios adicionales.
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 hl.config({
@@ -99,6 +99,6 @@ if [[ -f "$config_dir/hyprland.conf" ]]; then
   mv "$config_dir/hyprland.conf" "$backup/hyprland.conf.disabled"
 fi
 
-echo "EfficientOS: configuración instalada. Respaldo: $backup"
+echo "EOS: configuración instalada. Respaldo: $backup"
 echo 'Reiniciá la sesión de Hyprland para activar los nuevos atajos.'
 echo 'Si algo falla, restaurá la configuración anterior desde esa carpeta de respaldo.'
