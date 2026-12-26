@@ -1,0 +1,6 @@
+filedialog-path
+geometry
+list
+pos
+screen
+times

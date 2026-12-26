@@ -1,0 +1,10 @@
+{
+  "show_blocked_count": true,
+  "trackers_and_ads": "standard",
+  "block_scripts": false,
+  "block_fingerprinting": true,
+  "cookies": "block_third_party",
+  "forget_on_close": false,
+  "store_report_contact": true,
+  "adblock_only": false
+}

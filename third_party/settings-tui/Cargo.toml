@@ -1,0 +1,47 @@
+[package]
+name = "settings-tui"
+version = "0.1.23"
+edition = "2021"
+default-run = "settings-tui"
+description = "A hyper-lightweight (near 0% CPU, <9MB) universal Linux Settings Center for the terminal."
+license = "MIT"
+repository = "https://github.com/ziuus/settings-tui"
+readme = "README.md"
+keywords = ["tui", "ratatui", "settings", "linux", "wayland"]
+categories = ["command-line-utilities"]
+exclude = [
+    "bin/*",
+    "*.tar.gz",
+    "*.sha256",
+    ".github/*",
+    "assets/*",
+]
+
+[dependencies]
+ratatui = { version = "0.26", features = ["crossterm"] }
+crossterm = "0.27"
+tokio = { version = "1", features = ["full"] }
+zbus = "4.1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+clap = { version = "4.5", features = ["derive"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1.0"
+futures = "0.3"
+sysinfo = "0.30"
+async-trait = "0.1"
+reqwest = { version = "0.13.5", features = ["json"] }
+uuid = { version = "1.27.0", features = ["v4"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-v{ version }-{ target }.tar.gz"
+bin-dir = "{ bin }"
+pkg-fmt = "tgz"

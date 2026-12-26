@@ -1,0 +1,37 @@
+pkgname=eos-settings-tui
+pkgver=0.1.23.eos1
+pkgrel=2
+pkgdesc="Settings TUI with EOS Sway support"
+arch=('x86_64')
+license=('MIT')
+depends=('glibc' 'libgcc')
+makedepends=('rust' 'gcc' 'cmake' 'perl' 'pkgconf')
+provides=("settings-tui=$pkgver")
+conflicts=('settings-tui')
+source=()
+sha256sums=()
+
+prepare() {
+    mkdir -p "$srcdir/settings-tui"
+    cp -a "$startdir/../../third_party/settings-tui/." "$srcdir/settings-tui/"
+    cd "$srcdir/settings-tui"
+    CARGO_HOME="$srcdir/cargo-home" cargo fetch --locked
+}
+
+build() {
+    export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--remap-path-prefix=$srcdir=/usr/src/debug/$pkgname"
+    # EOS compiler flags
+    export CFLAGS="-pipe -fstack-protector-strong"
+    export CXXFLAGS="-pipe -fstack-protector-strong"
+    cd "$srcdir/settings-tui"
+    CARGO_HOME="$srcdir/cargo-home" \
+    CARGO_TARGET_DIR="$srcdir/cargo-target" \
+        cargo build --release --locked --offline
+}
+
+package() {
+    install -Dm755 "$srcdir/cargo-target/release/settings-tui" \
+        "$pkgdir/usr/bin/settings-tui"
+    install -Dm644 "$srcdir/settings-tui/LICENSE-MIT" \
+        "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+}

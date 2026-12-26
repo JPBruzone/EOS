@@ -1,0 +1,49 @@
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+logo = Image("logo.png");
+logo_sprite = Sprite(logo);
+logo_sprite.SetPosition(Window.GetX() + (Window.GetWidth() - logo.GetWidth()) / 2,
+                        Window.GetY() + (Window.GetHeight() - logo.GetHeight()) / 2);
+
+for (i = 0; i < 12; i++)
+  spinner[i] = Image("spinner-" + i + ".png");
+
+spinner_sprite = Sprite(spinner[0]);
+spinner_sprite.SetPosition(Window.GetX() + (Window.GetWidth() - spinner[0].GetWidth()) / 2,
+                           Window.GetY() + Window.GetHeight() / 2 + logo.GetHeight() / 2 + 24);
+
+frame = 0;
+password_sprite = Sprite();
+password_sprite.SetOpacity(0);
+
+fun refresh()
+  {
+    frame++;
+    if (frame % 4 == 0)
+      spinner_sprite.SetImage(spinner[Math.Int(frame / 4) % 12]);
+  }
+
+fun show_password(prompt, bullets)
+  {
+    spinner_sprite.SetOpacity(0);
+    if (!prompt)
+      prompt = "Contraseña:";
+    for (i = 0; i < bullets; i++)
+      prompt += " *";
+    password_image = Image.Text(prompt, 1, 1, 1);
+    password_sprite.SetImage(password_image);
+    password_sprite.SetPosition(Window.GetX() + (Window.GetWidth() - password_image.GetWidth()) / 2,
+                                Window.GetY() + Window.GetHeight() / 2 + logo.GetHeight() / 2 + 24);
+    password_sprite.SetOpacity(1);
+  }
+
+fun show_normal()
+  {
+    password_sprite.SetOpacity(0);
+    spinner_sprite.SetOpacity(1);
+  }
+
+Plymouth.SetRefreshFunction(refresh);
+Plymouth.SetDisplayPasswordFunction(show_password);
+Plymouth.SetDisplayNormalFunction(show_normal);

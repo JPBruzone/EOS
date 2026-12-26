@@ -1,34 +1,27 @@
-# EfficientOS — prototipo inicial
+# EfficientOS (EOS)
 
-Arch Linux + Hyprland, sin animaciones ni barra de estado, fondo negro y control por teclado.
+Escritorio minimalista reproducible para Arch Linux y CachyOS basado en Sway.
 
 ## Requisitos
 
-Arch Linux ya instalado, Internet, `git`, `sudo`, NetworkManager configurado y sesión de usuario normal. El script **no** instala Arch, el kernel CachyOS ni modifica discos o gestor de arranque.
+- Arch Linux o CachyOS instalado
+- Git, Python 3 y sudo
+- Conexión a Internet
 
-## Instalación en Arch
+## Instalación
 
-```bash
-git clone https://github.com/TU_USUARIO/minimal-arch.git
-cd minimal-arch
-bash install.sh
-start-hyprland
-```
+    git clone https://github.com/Bruzone/EfficientOS.git
+    cd EfficientOS
+    bash install.sh --choose-apps
 
-Sustituir TU_USUARIO por el nombre de usuario de GitHub y publicar previamente los archivos de este ZIP en el repositorio.
+## Vista previa
+
+    python3 tools/install-desktop.py --choose-apps
 
 ## Atajos
 
-- Super+Enter: terminal
-- Super+D: lanzador
-- Super+Q: cerrar ventana
-- Super+F: pantalla completa
-- Super+1/2/3: cambiar de espacio
-- Super+Shift+1/2/3: mover ventana
-- Super+Shift+E: salir de Hyprland
-
-## Diseño
-
-Base mínima deliberada: sin Waybar, sin Mako y sin navegador. Son módulos futuros opcionales. No borra configuraciones previas: crea una copia antes de sustituir `hyprland.conf`.
-
-No ejecutar scripts descargados sin revisarlos; inspectar `install.sh` antes de su uso. Hyprland evoluciona rápidamente y la configuración puede requerir ajustes conforme a la versión instalada.
+- Super + Enter — terminal
+- Super + Space — lanzador
+- Super + K — ver atajos
+- Super + Shift + M — ZapFast
+- Super + Shift + B — navegador

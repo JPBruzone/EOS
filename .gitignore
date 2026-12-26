@@ -1,0 +1,12 @@
+
+# Build artifacts and caches
+cargo-home/
+cargo-target/
+__pycache__/
+*.pyc
+/packaging/*/pkg/
+*.pkg.tar.*
+
+/packaging/settings-tui/src/
+
+/packaging/settings-tui/src/

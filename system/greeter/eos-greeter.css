@@ -1,0 +1,13 @@
+* { font-family: sans-serif; box-shadow: none; }
+window.eos-window { background: #000000; color: #eeeeee; }
+.login-form { min-width: 350px; }
+.username-button { background: transparent; border: 0; color: #ffffff; font-size: 19px; font-weight: 600; padding: 8px; }
+.password-wrap { background: #171717; border: 1px solid #555555; border-radius: 5px; padding: 7px 12px; min-height: 35px; color: #dddddd; }
+.password-field { background: transparent; border: 0; box-shadow: none; color: #ffffff; min-width: 250px; caret-color: white; }
+.login-button, .cancel-button { min-width: 94px; min-height: 34px; border-radius: 4px; border: 1px solid #5a5a5a; }
+.login-button { background: #eeeeee; color: #111111; font-weight: 600; }
+.cancel-button { background: #111111; color: #eeeeee; }
+.status-label { color: #bdbdbd; font-size: 12px; min-height: 20px; }
+.power-controls { margin: 0 0 20px 22px; }
+.power-button { background: transparent; border: 1px solid #333333; border-radius: 4px; padding: 8px; color: #dddddd; }
+.power-button:hover, .cancel-button:hover { background: #303030; }

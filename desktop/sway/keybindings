@@ -1,0 +1,93 @@
+#================================================================================================
+#EOS / KEYBINDINGS
+#================================================================================================
+
+
+#DEFAULT APPLICATIONS
+
+set $mod Mod4
+
+set $terminal foot
+set $launcher fuzzel
+set $browser brave-origin
+set $messages zapfast
+set $settings /usr/bin/settings-tui
+set $termExec foot --app-id=terminal-tool -e
+set $terminalRun foot --app-id=terminal-tool -e
+
+set $fileManager yazi
+set $systemMonitor btop
+
+
+#APPLICATIONS
+
+bindsym $mod+Return exec $terminal
+bindsym $mod+q kill
+bindsym $mod+space exec $launcher
+bindsym $mod+k exec foot --app-id=eos-shortcuts-menu --title="EOS · Atajos" --window-size-chars=48x31 -e bash ~/.local/lib/eos/shortcuts-menu.sh
+bindsym $mod+Escape exec foot --app-id=eos-power-menu --title="EOS · Energía" --font="JetBrainsMono Nerd Font:size=14" --window-size-chars=20x8 -e bash ~/.local/lib/eos/power-menu.sh
+bindsym $mod+Shift+b exec $browser
+bindsym $mod+Shift+y exec youtfast
+bindsym $mod+Shift+m exec $messages
+bindsym $mod+m exec python3 ~/.config/sway/level-osd.py volume mute
+bindsym $mod+Shift+f exec $termExec $fileManager
+bindsym $mod+Shift+t exec $termExec $systemMonitor
+bindsym $mod+Shift+c exec $termExec $settings
+
+# ============================================================
+# WINDOW DISPLAY
+# ============================================================
+
+bindsym $mod+f fullscreen toggle
+bindsym $mod+Mod1+f exec ~/.config/sway/terminal-layout.py toggle
+bindsym $mod+Mod5+f exec ~/.config/sway/terminal-layout.py toggle
+
+# ============================================================
+# WORKSPACES (1-10)
+# ============================================================
+
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+5 workspace number 5
+bindsym $mod+6 workspace number 6
+bindsym $mod+7 workspace number 7
+bindsym $mod+8 workspace number 8
+bindsym $mod+9 workspace number 9
+bindsym $mod+0 workspace number 10
+
+# ============================================================
+# MOVE WINDOWS TO WORKSPACES
+# ============================================================
+
+bindsym $mod+Shift+1 move container to workspace number 1; workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2; workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3; workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4; workspace number 4
+bindsym $mod+Shift+5 move container to workspace number 5; workspace number 5
+bindsym $mod+Shift+6 move container to workspace number 6; workspace number 6
+bindsym $mod+Shift+7 move container to workspace number 7; workspace number 7
+bindsym $mod+Shift+8 move container to workspace number 8; workspace number 8
+bindsym $mod+Shift+9 move container to workspace number 9; workspace number 9
+bindsym $mod+Shift+0 move container to workspace number 10; workspace number 10
+
+# ============================================================
+# SCREENSHOTS
+# ============================================================
+
+bindsym Print exec bash ~/.local/lib/eos/screenshot.sh region
+bindsym $mod+s exec bash ~/.local/lib/eos/screenshot.sh region
+bindsym Shift+Print exec bash ~/.local/lib/eos/screenshot.sh output
+bindsym $mod+Print exec bash ~/.local/lib/eos/screenshot.sh window
+
+# ============================================================
+# SYSTEM SETTINGS
+# ============================================================
+
+bindsym Ctrl+$mod+s exec $terminalRun $settings
+bindsym Ctrl+$mod+w exec $terminalRun $settings --section Network
+bindsym Ctrl+$mod+b exec $terminalRun $settings --section Bluetooth
+bindsym Ctrl+$mod+m exec $terminalRun $settings --section Display
+bindsym Ctrl+$mod+a exec $terminalRun $settings --section Sound
+bindsym Ctrl+$mod+p exec $terminalRun $settings --section Power

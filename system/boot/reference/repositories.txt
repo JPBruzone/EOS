@@ -1,0 +1,6 @@
+cachyos-v3
+cachyos-core-v3
+cachyos-extra-v3
+cachyos
+core
+extra

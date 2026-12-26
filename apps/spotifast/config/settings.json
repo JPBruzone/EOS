@@ -1,0 +1,8 @@
+{
+  "theme": "system",
+  "custom_titlebar": false,
+  "accent_from_art": true,
+  "sidebar_compact": false,
+  "sidebar_width": 250.0,
+  "zoom": 1.2
+}

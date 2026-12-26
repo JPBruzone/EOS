@@ -1,0 +1,276 @@
+# Default config for sway
+#
+# Copy this to ~/.config/sway/config and edit it to your liking.
+#
+# Read `man 5 sway` for a complete reference.
+
+### Variables
+#
+# Logo key. Use Mod1 for Alt.
+set $mod Mod4
+# Home row direction keys, like vim
+set $left h
+set $down j
+set $up k
+set $right l
+# Your preferred terminal emulator
+set $term foot
+# Your preferred application launcher
+set $menu fuzzel
+
+# Three logical pixels become approximately two physical pixels at 0.75 output scale.
+# Use the same border for tiled, floating and client-decorated windows.
+default_border pixel 3
+default_floating_border pixel 3
+for_window [all] border pixel 3
+
+# Match the split indicator (usually the right edge) to every other edge.
+client.focused #285577 #285577 #ffffff #285577 #285577
+client.focused_inactive #5f676a #5f676a #ffffff #5f676a #5f676a
+client.unfocused #222222 #222222 #888888 #222222 #222222
+
+### Output configuration
+#
+# Default wallpaper (more resolutions are available in /usr/share/backgrounds/sway/)
+swaybg_command /usr/bin/swaybg
+output * bg @EOS_HOME@/.local/share/eos/wallpapers/eos_ascii_small.png center
+#
+# Example configuration:
+#
+#   output HDMI-A-1 resolution 1920x1080 position 1920,0
+#
+# You can get the names of your outputs by running: swaymsg -t get_outputs
+
+### Idle configuration
+#
+# Example configuration:
+#
+# exec swayidle -w \
+#          timeout 300 'swaylock -f -c 000000' \
+#          timeout 600 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' \
+#          before-sleep 'swaylock -f -c 000000'
+#
+# This will lock your screen after 300 seconds of inactivity, then turn off
+# your displays after another 300 seconds, and turn your screens back on when
+# resumed. It will also lock your screen before your computer goes to sleep.
+
+### Input configuration
+#
+# Example configuration:
+#
+#   input type:touchpad {
+#       dwt enabled
+#       tap enabled
+#       natural_scroll enabled
+#       middle_emulation enabled
+#   }
+#
+#   input type:keyboard {
+#       xkb_layout "eu"
+#   }
+#
+# You can also configure each device individually.
+# Read `man 5 sway-input` for more information about this section.
+
+### Key bindings
+#
+# Basics:
+#
+    # Start a terminal
+    # Close the focused app and its child/background processes.
+    bindsym $mod+Shift+q exec ~/.config/sway/close-app.py
+
+    # Start your launcher
+    bindsym $mod+d exec $menu
+
+    # Drag floating windows by holding down $mod and left mouse button.
+    # Resize them with right mouse button + $mod.
+    # Despite the name, also works for non-floating windows.
+    # Change normal to inverse to use left mouse button for resizing and right
+    # mouse button for dragging.
+    floating_modifier $mod normal
+
+# Plain terminals tile normally, filling an empty workspace or sharing one.
+# terminal-layout.py tiles a single floating app when a terminal joins it.
+for_window [app_id="^(terminal-tool|eos-tool)$"] floating enable, resize set width 70 ppt height 70 ppt, move position center
+for_window [app_id="^eos-(shortcuts|power)-menu$"] floating enable, move position center
+for_window [app_id="^(foot|footclient|terminal-tool|eos-tool)$" title="(?i).*nvim.*"] fullscreen disable, floating disable
+# Monochrome terminal indicator near the bottom center of the screen.
+for_window [app_id="eos-level-osd"] floating enable, border none, move position center, move down 420 px
+no_focus [app_id="eos-level-osd"]
+
+    # Reload the configuration file
+    bindsym $mod+Ctrl+c reload
+
+    # Exit sway (logs you out of your Wayland session)
+    bindsym $mod+Shift+e exec swaynag -t warning -m 'You pressed the exit shortcut. Do you really want to exit sway? This will end your Wayland session.' -B 'Yes, exit sway' 'swaymsg exit'
+#
+# Moving around:
+#
+    # Move your focus around
+    bindsym $mod+$left focus left
+    bindsym $mod+$down focus down
+    # Super+K abre el menú de atajos; Super+Arriba conserva el enfoque hacia arriba.
+    bindsym $mod+$right focus right
+    # Or use $mod+[up|down|left|right]
+    bindsym $mod+Left focus left
+    bindsym $mod+Down focus down
+    bindsym $mod+Up focus up
+    bindsym $mod+Right focus right
+
+    # Move the focused window with the same, but add Shift
+    bindsym $mod+Shift+$left move left
+    bindsym $mod+Shift+$down move down
+    bindsym $mod+Shift+$up move up
+    bindsym $mod+Shift+$right move right
+    # Ditto, with arrow keys
+    bindsym $mod+Shift+Left move left
+    bindsym $mod+Shift+Down move down
+    bindsym $mod+Shift+Up move up
+    bindsym $mod+Shift+Right move right
+# Workspace shortcuts are in keybindings.
+#
+# Layout stuff:
+#
+    # You can "split" the current object of your focus with
+    # $mod+b or $mod+v, for horizontal and vertical splits
+    # respectively.
+    bindsym $mod+b splith
+    bindsym $mod+v splitv
+
+    # Tabbed and stacking layouts display title bars even with pixel borders,
+    # so leave their shortcuts unbound.
+    bindsym $mod+e layout toggle split
+
+    # Toggle the current focus between tiling and floating mode
+    bindsym $mod+Shift+space floating toggle
+
+    # Show or hide swaybar
+    bindsym $mod+Ctrl+space bar mode toggle
+
+    # Swap focus between the tiling area and the floating area
+    bindsym $mod+Ctrl+Shift+space focus mode_toggle
+
+    # Move focus to the parent container
+    bindsym $mod+a focus parent
+#
+# Scratchpad:
+#
+    # Sway has a "scratchpad", which is a bag of holding for windows.
+    # You can send windows there and get them back later.
+
+    # Move the currently focused window to the scratchpad
+    bindsym $mod+Shift+minus move scratchpad
+
+    # Show the next scratchpad window or hide the focused scratchpad window.
+    # If there are multiple scratchpad windows, this command cycles through them.
+    bindsym $mod+minus scratchpad show
+#
+# Resizing containers:
+#
+mode "resize" {
+    # left will shrink the containers width
+    # right will grow the containers width
+    # up will shrink the containers height
+    # down will grow the containers height
+    bindsym $left resize shrink width 10px
+    bindsym $down resize grow height 10px
+    bindsym $up resize shrink height 10px
+    bindsym $right resize grow width 10px
+
+    # Ditto, with arrow keys
+    bindsym Left resize shrink width 10px
+    bindsym Down resize grow height 10px
+    bindsym Up resize shrink height 10px
+    bindsym Right resize grow width 10px
+
+    # Return to default mode
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
+bindsym $mod+r mode "resize"
+#
+# Utilities:
+#
+    # Five-percent steps, with a small terminal popup.
+    bindsym --locked XF86AudioMute exec python3 ~/.config/sway/level-osd.py volume mute
+    bindsym --locked XF86AudioLowerVolume exec python3 ~/.config/sway/level-osd.py volume down
+    bindsym --locked XF86AudioRaiseVolume exec python3 ~/.config/sway/level-osd.py volume up
+    bindsym --locked --no-repeat XF86AudioMicMute exec python3 ~/.config/sway/level-osd.py microphone mute
+    bindsym --locked --no-repeat F7 exec python3 ~/.config/sway/level-osd.py microphone mute
+
+    # Special keys to control media via playerctl
+    bindsym --locked XF86AudioPlay exec playerctl play-pause
+    bindsym --locked XF86AudioPause exec playerctl play-pause
+    bindsym --locked XF86AudioPrev exec playerctl previous
+    bindsym --locked XF86AudioNext exec playerctl next
+    bindsym --locked XF86AudioStop exec playerctl stop
+
+    bindsym --locked XF86MonBrightnessDown exec python3 ~/.config/sway/level-osd.py brightness down
+    bindsym --locked XF86MonBrightnessUp exec python3 ~/.config/sway/level-osd.py brightness up
+
+    # Screenshot shortcuts are in keybindings.
+
+#
+# Status Bar:
+#
+# Read `man 5 sway-bar` for more information about this section.
+bar {
+    position top
+    font pango:JetBrainsMono Nerd Font 10
+    status_command ~/.config/sway/status.py
+
+    colors {
+        statusline #ffffff
+        background #292929
+        inactive_workspace #29292900 #29292900 #5c5c5c
+    }
+}
+
+include /etc/sway/config.d/*
+
+input type:keyboard {
+	xkb_layout latam
+}
+
+input type:touchpad {
+	natural_scroll enabled
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# settings-tui cursor size
+seat seat0 xcursor_theme EOS-Tiny 10
+
+# Monitor scale saved from the current Sway session.
+output eDP-1 scale 0.75
+
+# Custom application shortcuts.
+include ~/.config/sway/keybindings
+
+# Place new plain terminals based on the current workspace's windows.
+exec ~/.config/sway/terminal-layout.py watch
+
+# Apagar pantallas tras 5 minutos
+exec swayidle timeout 300 'swaymsg "output * power off"' resume 'swaymsg "output * power on"'

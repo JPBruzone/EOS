@@ -1,0 +1,27 @@
+{
+  "bookmark_bar": {
+    "show_on_all_tabs": false
+  },
+  "brave": {
+    "darker_mode": true,
+    "web_view_rounded_corners": false,
+    "location_bar_is_wide": false,
+    "tabs": {
+      "always_hide_tab_close_button": false,
+      "mute_indicator_not_clickable": false,
+      "tree_tabs_enabled": false,
+      "vertical_tabs_collapsed": true,
+      "vertical_tabs_enabled": true,
+      "vertical_tabs_hide_completely_when_collapsed": false,
+      "vertical_tabs_on_right": true,
+      "vertical_tabs_show_scrollbar": false,
+      "vertical_tabs_show_title_on_window": false,
+      "vertical_tabs_show_toggle_button": false
+    }
+  },
+  "browser": {
+    "show_home_button": false,
+    "enable_spellchecking": false,
+    "custom_chrome_frame": true
+  }
+}
