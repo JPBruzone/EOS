@@ -1,4 +1,4 @@
-# EfficientOS (EOS)
+# EOS
 
 Escritorio minimalista reproducible para Arch Linux y CachyOS basado en Sway.
 
@@ -10,8 +10,8 @@ Escritorio minimalista reproducible para Arch Linux y CachyOS basado en Sway.
 
 ## Instalación
 
-    git clone https://github.com/JPBruzone/EfficientOS.git
-    cd EfficientOS
+    git clone https://github.com/JPBruzone/EOS.git
+    cd EOS
     bash install.sh --choose-apps
 
 ## Vista previa
