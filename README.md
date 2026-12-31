@@ -26,10 +26,13 @@ EOS es un escritorio minimalista basado en **Sway** para instalaciones existente
 ## Requisitos
 
 - Arch Linux o CachyOS ya instalado en un equipo x86-64.
-- `git`, Python 3, `sudo`, `pacman` y conexión a Internet.
+- `git`, Python 3, `sudo`, `pacman`, `makepkg`, `curl`, `gpg` y conexión a Internet.
 - Ejecutar la instalación como **usuario normal**, no como root.
+- Espacio libre suficiente: mínimo estimado 4 GiB para el sistema, 6 GiB adicionales para compilar Settings TUI desde fuente si falta o está desactualizado, 12 GiB para construir Brave Origin, 3 GiB para SpotiFast y 2 GiB por YouTFast/ZapFast, más 2 GiB para temporales si se compila desde AUR. Se suman si comparten partición. Para UKI, mínimo 256 MiB libres en la partición de arranque.
 
-El instalador usa `pacman` para actualizar el sistema e instalar paquetes. En una instalación de Arch compatible puede ofrecer configurar repositorios de CachyOS según la CPU; revisá y confirmá los cambios antes de continuar.
+El instalador detecta las capacidades expuestas de la CPU y configura repositorios CachyOS y `Architecture` de Pacman antes de actualizar. Usa la clave oficial con huella completa verificada y no desactiva firmas. Conserva copias de `pacman.conf`. Si ya hay repositorios CachyOS de otro nivel, se detiene para evitar mezclar arquitecturas.
+
+Se admite systemd-boot con UKI o entradas convencionales y GRUB. En sistemas UKI, conserva los parámetros de arranque y genera una imagen para `linux-cachyos` en la partición montada detectada; no elimina el kernel Arch. Con Secure Boot activo, la instalación se detiene antes de modificar repositorios porque requiere configurar la firma de la nueva UKI con tus propias claves.
 
 ## Instalación
 
@@ -41,7 +44,9 @@ cd EOS
 Primero, consultá qué archivos se instalarían en tu carpeta personal. Esta vista previa **no instala paquetes ni reemplaza archivos**:
 
 ```bash
-python3 tools/install-desktop.py
+python3 -B tools/install-desktop.py
+# Equivalente, incluso con selección de aplicaciones:
+bash install.sh --preview --choose-apps
 ```
 
 Después, iniciá la instalación:
@@ -56,9 +61,15 @@ Para elegir aplicaciones adicionales durante el proceso:
 bash install.sh --choose-apps
 ```
 
-Las opciones son Brave, SpotiFast, YouTFast, ZapFast y Neovim. Las aplicaciones opcionales provenientes de AUR **no se descargan ni compilan automáticamente**: deben estar instaladas o contar con paquetes construidos localmente y revisados, indicados mediante `--aur-package-dir`. Para preparar esos paquetes, consultá `tools/build-aur.py`.
+Las opciones son Brave Origin, SpotiFast, YouTFast, ZapFast y Neovim. Para cada paquete AUR que falte, EOS descarga el repositorio oficial, muestra el commit y sus archivos, y exige escribir el hash completo del commit revisado antes de descargar fuentes, verificar su integridad con `makepkg`, compilar como usuario normal e instalar. No acepta automáticamente PKGBUILD sin revisión. También se aceptan paquetes previamente construidos y revisados mediante `--aur-package-dir`; `tools/build-aur.py` conserva el flujo manual. EOS fusiona `preferences-fragment.json` con las preferencias de Brave Origin, respaldando el archivo anterior; cerrá el navegador durante la instalación. `shields-review.json` contiene opciones para revisar en la interfaz del navegador, no un archivo de configuración importable.
 
-> **Antes de instalar:** el proceso puede modificar la configuración de repositorios y ejecuta una actualización completa con `pacman -Syu`. También instala archivos en tu carpeta personal. Si encuentra archivos existentes, guarda copias en `~/.local/state/eos/backups/`; no hay restauración automática.
+El instalador configura el greeter original de EOS, Plymouth y zram (respeta un gestor de inicio o una configuración zram existentes). Instala `linux-cachyos-headers` solo si detecta módulos DKMS instalados. Compila Settings TUI desde las fuentes del repositorio, nunca desde un paquete binario preexistente. Incluye el bloqueo de Sway, la fuente original, un agente Polkit y servicios de audio del usuario; activa NetworkManager para el próximo arranque únicamente si no detecta otro gestor de red, y Bluetooth únicamente si hay adaptador. Si conserva otro gestor de red, la sección de red de Settings TUI requiere configurar NetworkManager aparte. Guarda copias de configuraciones del sistema antes de cambiarlas y de archivos personales reemplazados en `~/.local/state/eos/backups/`. Podés reejecutar `bash install.sh --choose-apps` después de un error; las descargas AUR fallidas quedan en `~/.cache/eos/aur/` para inspección y las completadas se limpian. Los builds fallidos de Settings TUI quedan en `~/.cache/eos/settings-build/`.
+
+> **Antes de instalar:** el proceso modifica repositorios, ejecuta `pacman -Syu` e instala servicios y archivos de escritorio. Revisá el plan y los PKGBUILD antes de autorizar. Los registros están en `~/.local/state/eos/logs/`; no hay restauración automática. No ejecutes el instalador en un sistema que no quieras modificar.
+
+Si falla una etapa, leé el registro más reciente en `~/.local/state/eos/logs/` y volvé a ejecutar el mismo comando. Para diagnosticar la configuración de Pacman, usá `pacman-conf Architecture`, `pacman-conf --repo-list` y `python3 hardware/detect-cpu.py --check-repos`; el instalador se detiene antes de actualizar si no coinciden. Si falla la clave, revisá la conexión a los servidores HKPS y compará la huella con la [documentación oficial de CachyOS](https://wiki.cachyos.org/cachyos_basic/download/); no desactives las firmas. Para problemas de UKI comprobá el montaje EFI con `bootctl --print-esp-path` y las entradas con `sudo bootctl list`. Los clones AUR fallidos quedan bajo `~/.cache/eos/aur/` para inspección; tras revisarlos podés borrar **solo** los subdirectorios generados por EOS que ya no necesites.
+
+Pruebas aisladas para desarrolladores (no instalan nada): `python3 -m unittest discover -s tests -v`, `bash -n install.sh hardware/bootstrap-cachyos.sh`.
 
 ## Atajos principales
 

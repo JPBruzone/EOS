@@ -271,6 +271,8 @@ include ~/.config/sway/keybindings
 
 # Place new plain terminals based on the current workspace's windows.
 exec ~/.config/sway/terminal-layout.py watch
+exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=sway
+exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 
 # Apagar pantallas tras 5 minutos
 exec swayidle timeout 300 'swaymsg "output * power off"' resume 'swaymsg "output * power on"'

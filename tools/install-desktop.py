@@ -2,15 +2,19 @@
 """Install EOS desktop files with backups."""
 
 import argparse
+import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--apply", action="store_true",
                     help="Install files into the current home directory")
+parser.add_argument("--preview", action="store_true", help="Show plan without changes")
 from eos_profiles import OPTIONAL, resolve_profile
 selection = parser.add_mutually_exclusive_group()
 selection.add_argument("--apps", nargs="+", choices=OPTIONAL)
@@ -18,6 +22,22 @@ selection.add_argument("--choose-apps", action="store_true")
 parser.add_argument("--aur-package-dir", type=Path,
                     help="Directory with reviewed, locally built AUR packages")
 args = parser.parse_args()
+if args.preview and args.apply:
+    parser.error("--preview and --apply cannot be combined")
+
+stage = "preflight"
+
+
+def installation_error(error_type, error, traceback):
+    if issubclass(error_type, (subprocess.CalledProcessError, OSError)):
+        print(f"EOS failed during {stage}: {error}", file=sys.stderr)
+        print("Review the installation log and retry bash install.sh --choose-apps. "
+              "Completed stages are safe to rerun.", file=sys.stderr)
+        return
+    sys.__excepthook__(error_type, error, traceback)
+
+
+sys.excepthook = installation_error
 
 project = Path(__file__).resolve().parent.parent
 home = Path.home().resolve()
@@ -63,11 +83,11 @@ for source, destination in modules.items():
                 raise SystemExit(f"Directory conflict: {target}")
             files.append((path, target))
 
-if not args.apply:
-    for _, target in files:
-        print(f"Would install: {target}")
-    print(f"\nPreview only. {len(files)} files planned.")
-    raise SystemExit(0)
+if "brave" in selected:
+    files.append((
+        project / "apps/brave/config/preferences-fragment.json",
+        home / ".config/BraveSoftware/Brave-Browser/Default/Preferences"
+    ))
 
 aur_names = {
     "brave": "brave-origin-bin",
@@ -76,8 +96,32 @@ aur_names = {
     "zapfast": "zapfast-bin",
 }
 
+if not args.apply:
+    print(f"Optional apps: {', '.join(sorted(selected)) or 'none'}")
+    print("Pacman packages (profile):", ", ".join(sorted(profile_packages)))
+    print("AUR packages requiring explicit review:",
+          ", ".join(aur_names[app] for app in sorted(selected)
+                    if app in aur_names) or "none")
+    tier = subprocess.run(
+        ["python3", str(project / "hardware/detect-cpu.py")],
+        capture_output=True, text=True
+    )
+    if tier.returncode == 0:
+        data = json.loads(tier.stdout)
+        print("CachyOS CPU tier:", data["tier"])
+        print("Pacman Architecture:", " ".join(data["architectures"]))
+    else:
+        print("CPU detection unavailable:", tier.stderr.strip())
+    print("Would validate network/space, repositories and bootloader; update Pacman; "
+          "install CachyOS kernel, greeter, Plymouth and services.")
+    for _, target in files:
+        print(f"Would install: {target}")
+    print(f"\nPreview only. {len(files)} files planned.")
+    raise SystemExit(0)
+
 aur_packages = {aur_names[name] for name in selected if name in aur_names}
 aur_archives = []
+aur_missing = []
 
 for package in sorted(aur_packages):
     installed = subprocess.run(
@@ -89,8 +133,12 @@ for package in sorted(aur_packages):
     if installed:
         continue
 
-    if args.aur_package_dir is None or not args.aur_package_dir.is_dir():
-        raise SystemExit(f"Missing {package}. Provide --aur-package-dir.")
+    if args.aur_package_dir is None:
+        aur_missing.append(next(name for name, value in aur_names.items()
+                                if value == package))
+        continue
+    if not args.aur_package_dir.is_dir():
+        raise SystemExit(f"AUR package directory not found: {args.aur_package_dir}")
 
     matches = []
     for archive in args.aur_package_dir.glob("*.pkg.tar.*"):
@@ -111,6 +159,27 @@ for package in sorted(aur_packages):
 if os.geteuid() == 0:
     raise SystemExit("Run as your regular user.")
 
+recipe = (project / "packaging/settings-tui/PKGBUILD").read_text()
+pkgver = re.search(r"(?m)^pkgver=([^\s]+)$", recipe)
+pkgrel = re.search(r"(?m)^pkgrel=([^\s]+)$", recipe)
+if not pkgver or not pkgrel:
+    raise SystemExit("Invalid EOS Settings TUI PKGBUILD version.")
+required_version = f"{pkgver.group(1)}-{pkgrel.group(1)}"
+installed_version = subprocess.run(
+    ["pacman", "-Q", "eos-settings-tui"], capture_output=True, text=True
+)
+installed = (installed_version.returncode == 0 and
+             subprocess.check_output(
+                 ["vercmp", installed_version.stdout.split()[-1],
+                  required_version], text=True
+             ).strip() in ("0", "1"))
+
+from preflight import check
+try:
+    check(set(aur_missing), home, build_settings=not installed)
+except RuntimeError as error:
+    raise SystemExit(f"EOS preflight: {error}") from None
+
 packages = set(profile_packages)
 for manifest in (
     project / "desktop/sway/packages.txt",
@@ -124,67 +193,91 @@ for manifest in (
 # Install repository packages and the local EOS package.
 packages.add("eos-settings-tui")
 official = packages - {"eos-settings-tui"} - aur_packages
+official.update({"greetd", "cage", "gtk3", "python-gobject", "plymouth",
+                 "zram-generator", "swaylock", "bluez",
+                 "pipewire-pulse", "ttf-jetbrains-mono-nerd",
+                 "xdg-utils", "polkit-gnome"})
+if any(app in selected for app in ("brave", "spotifast", "youtfast", "zapfast")):
+    official.add("xorg-xwayland")
+if "brave" in selected:
+    official.update({"xdg-desktop-portal-wlr", "xdg-desktop-portal-gtk"})
 
-installed = subprocess.run(
-    ["pacman", "-Q", "eos-settings-tui"],
-    stdout=subprocess.DEVNULL,
-    stderr=subprocess.DEVNULL,
-).returncode == 0
-
-if not installed:
+if not installed or aur_missing:
     official.add("base-devel")
 
 print("Pacman will update the system and install required packages.")
 if input("Continue? [y/N] ").strip().lower() != "y":
     raise SystemExit("Installation cancelled.")
 
+stage = "administrator permissions"
+subprocess.run(["sudo", "-v"], check=True)
 # Configure repositories before the full system update.
+stage = "bootloader preflight"
+subprocess.run(
+    ["python3", str(project / "hardware/setup-boot.py")], check=True
+)
+stage = "CachyOS repository setup"
 subprocess.run(
     ["python3", str(project / "hardware/setup-repos.py"), "--apply"],
     check=True,
 )
 
 # Check CPU compatibility before modifying packages.
+stage = "CPU and pacman architecture validation"
 subprocess.run(
     ["python3", str(project / "hardware/detect-cpu.py"), "--check-repos"],
     check=True,
 )
 
+stage = "system update and official packages"
 subprocess.run(
     ["sudo", "pacman", "-Syu", "--needed", *sorted(official)],
     check=True,
 )
 
+stage = "user audio services"
+subprocess.run(
+    ["systemctl", "--user", "enable", "pipewire.socket",
+     "pipewire-pulse.socket", "wireplumber.service"], check=True
+)
+stage = "CachyOS kernel installation"
+dkms = any(name.endswith("-dkms") for name in subprocess.check_output(
+    ["pacman", "-Qq"], text=True
+).splitlines())
+kernel = ["linux-cachyos"]
+if dkms:
+    kernel.append("linux-cachyos-headers")
+subprocess.run(["sudo", "pacman", "-S", "--needed", *kernel], check=True)
+stage = "greeter, Plymouth and power configuration"
+subprocess.run(
+    ["python3", str(project / "hardware/setup-system.py")], check=True
+)
+stage = "bootloader configuration"
+subprocess.run(
+    ["python3", str(project / "hardware/setup-boot.py"), "--apply"], check=True
+)
+
 if not installed:
-    package_dir = project / "packaging/settings-tui"
-    listing = subprocess.check_output(
-        ["makepkg", "--packagelist"], cwd=package_dir, text=True
+    stage = "local EOS Settings TUI package"
+    subprocess.run(
+        ["python3", str(project / "tools/build-settings.py")], check=True
     )
-    candidates = [
-        Path(line) for line in listing.splitlines()
-        if Path(line).name.startswith("eos-settings-tui-")
-        and "-debug-" not in Path(line).name
-    ]
-    if len(candidates) != 1:
-        raise SystemExit("Cannot identify the EOS package.")
-
-    package = candidates[0]
-    if not package.is_absolute():
-        package = package_dir / package
-
-    if not package.is_file():
-        subprocess.run(
-            ["makepkg", "--syncdeps"], cwd=package_dir, check=True
-        )
-
-    subprocess.run(["sudo", "pacman", "-U", str(package)], check=True)
 
 if aur_archives:
+    stage = "pre-reviewed AUR package installation"
     subprocess.run(
         ["sudo", "pacman", "-U", *map(str, aur_archives)],
         check=True,
     )
 
+for app in aur_missing:
+    stage = f"AUR review and build ({app})"
+    subprocess.run(
+        ["python3", str(project / "tools/build-aur.py"), app, "--auto"],
+        check=True,
+    )
+
+stage = "package verification"
 result = subprocess.run(["pacman", "-Q", *sorted(packages)],
                         capture_output=True, text=True)
 if result.returncode:
@@ -194,18 +287,23 @@ if result.returncode:
     )
 
 backup_root = home / ".local/state/eos/backups"
-backup_root.mkdir(parents=True, exist_ok=True)
-backup = Path(tempfile.mkdtemp(prefix="desktop-", dir=backup_root))
-print(f"Backup directory: {backup}", flush=True)
+backup = None
 
+stage = "desktop file installation"
+if "brave" in selected:
+    for process in Path("/proc").iterdir():
+        if not process.name.isdigit():
+            continue
+        try:
+            if process.stat().st_uid == os.getuid() and Path(
+                os.readlink(process / "exe")
+            ).name in ("brave", "brave-origin", "brave-origin-bin", "brave-browser"):
+                raise SystemExit("Close Brave Origin before applying its Preferences; "
+                                 "rerun EOS to avoid concurrent profile writes.")
+        except OSError:
+            continue
 for source, target in files:
     relative = target.relative_to(home)
-
-    if target.exists() or target.is_symlink():
-        saved = backup / relative
-        saved.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(target, saved, follow_symlinks=False)
-
     target.parent.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(dir=target.parent) as temporary:
@@ -217,6 +315,9 @@ for source, target in files:
         ):
             from eos_settings import merge_settings
             merge_settings(source, target, staged)
+        elif source.name == "preferences-fragment.json" and "brave" in selected:
+            from eos_settings import merge_settings
+            merge_settings(source, target, staged, nested=True)
         elif source.is_symlink():
             staged.symlink_to(os.readlink(source))
         elif source.suffix in (".py", ".sh", ".ini", ".toml", ".conf") or \
@@ -227,8 +328,24 @@ for source, target in files:
         else:
             shutil.copy2(source, staged)
 
+        if target.is_symlink() and staged.is_symlink() and \
+                os.readlink(target) == os.readlink(staged):
+            continue
+        if target.is_file() and staged.is_file() and not target.is_symlink() and \
+                not staged.is_symlink() and target.read_bytes() == staged.read_bytes() \
+                and target.stat().st_mode & 0o777 == staged.stat().st_mode & 0o777:
+            continue
+        if target.exists() or target.is_symlink():
+            if backup is None:
+                backup_root.mkdir(parents=True, exist_ok=True)
+                backup = Path(tempfile.mkdtemp(prefix="desktop-", dir=backup_root))
+                print(f"Backup directory: {backup}", flush=True)
+            saved = backup / relative
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(target, saved, follow_symlinks=False)
         os.replace(staged, target)
 
     print(f"Installed: {target}")
 
-print(f"\nDesktop files installed. Backup: {backup}")
+print(f"\nDesktop files installed. Backup: {backup or 'none needed'}")
+print("EOS installed. Reboot to select the CachyOS kernel; original Arch kernel remains available.")
