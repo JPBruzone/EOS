@@ -1,4 +1,5 @@
 """Isolated tests: no pacman, sudo, boot files or installation are changed."""
+import configparser
 import importlib.util
 import contextlib
 import io
@@ -30,6 +31,13 @@ preflight = load("preflight", "tools/preflight.py")
 settings = load("settings", "tools/eos_settings.py")
 settings_build = load("settings_build", "tools/build-settings.py")
 system_setup = load("system_setup", "hardware/setup-system.py")
+
+
+class FuzzelTests(unittest.TestCase):
+    def test_single_match_waits_for_explicit_confirmation(self):
+        config = configparser.ConfigParser()
+        config.read(ROOT / "desktop/fuzzel/fuzzel.ini")
+        self.assertFalse(config.getboolean("main", "auto-select", fallback=False))
 
 
 class RepositoryTests(unittest.TestCase):
