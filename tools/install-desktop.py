@@ -15,7 +15,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--apply", action="store_true",
                     help="Install files into the current home directory")
 parser.add_argument("--preview", action="store_true", help="Show plan without changes")
-from eos_profiles import OPTIONAL, resolve_profile
+from eos_profiles import OPTIONAL, checked_packages, read_packages, resolve_profile
 selection = parser.add_mutually_exclusive_group()
 selection.add_argument("--apps", nargs="+", choices=OPTIONAL)
 selection.add_argument("--choose-apps", action="store_true")
@@ -41,7 +41,11 @@ sys.excepthook = installation_error
 
 project = Path(__file__).resolve().parent.parent
 home = Path.home().resolve()
-selected, profile_packages = resolve_profile(project, args.apps, args.choose_apps)
+try:
+    selected, profile_packages = resolve_profile(project, args.apps, args.choose_apps)
+    profile_targets = checked_packages(profile_packages, "profile")
+except ValueError as error:
+    raise SystemExit(str(error)) from None
 print("Optional apps:", ", ".join(sorted(selected)) or "none")
 
 modules = {
@@ -98,7 +102,7 @@ aur_names = {
 
 if not args.apply:
     print(f"Optional apps: {', '.join(sorted(selected)) or 'none'}")
-    print("Pacman packages (profile):", ", ".join(sorted(profile_packages)))
+    print("Pacman packages (profile):", ", ".join(profile_targets))
     print("AUR packages requiring explicit review:",
           ", ".join(aur_names[app] for app in sorted(selected)
                     if app in aur_names) or "none")
@@ -187,7 +191,10 @@ for manifest in (
     project / "desktop/fuzzel/packages.txt",
     project / "apps/yazi/packages.txt",
 ):
-    packages.update(manifest.read_text().splitlines())
+    try:
+        packages.update(read_packages(manifest))
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
 
 
 # Install repository packages and the local EOS package.
@@ -204,6 +211,12 @@ if "brave" in selected:
 
 if not installed or aur_missing:
     official.add("base-devel")
+
+try:
+    official_targets = checked_packages(official, "official")
+    all_targets = checked_packages(packages, "verification")
+except ValueError as error:
+    raise SystemExit(str(error)) from None
 
 print("Pacman will update the system and install required packages.")
 if input("Continue? [y/N] ").strip().lower() != "y":
@@ -231,7 +244,7 @@ subprocess.run(
 
 stage = "system update and official packages"
 subprocess.run(
-    ["sudo", "pacman", "-Syu", "--needed", *sorted(official)],
+    ["sudo", "pacman", "-Syu", "--needed", *official_targets],
     check=True,
 )
 
@@ -247,7 +260,10 @@ dkms = any(name.endswith("-dkms") for name in subprocess.check_output(
 kernel = ["linux-cachyos"]
 if dkms:
     kernel.append("linux-cachyos-headers")
-subprocess.run(["sudo", "pacman", "-S", "--needed", *kernel], check=True)
+subprocess.run(
+    ["sudo", "pacman", "-S", "--needed",
+     *checked_packages(kernel, "kernel")], check=True
+)
 stage = "greeter, Plymouth and power configuration"
 subprocess.run(
     ["python3", str(project / "hardware/setup-system.py")], check=True
@@ -278,7 +294,7 @@ for app in aur_missing:
     )
 
 stage = "package verification"
-result = subprocess.run(["pacman", "-Q", *sorted(packages)],
+result = subprocess.run(["pacman", "-Q", *all_targets],
                         capture_output=True, text=True)
 if result.returncode:
     raise SystemExit(

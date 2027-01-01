@@ -24,6 +24,7 @@ def load(name, path):
 
 
 repo = load("prepare_repos", "hardware/prepare-repos.py")
+profiles = load("profiles", "tools/eos_profiles.py")
 boot = load("setup_boot", "hardware/setup-boot.py")
 preflight = load("preflight", "tools/preflight.py")
 settings = load("settings", "tools/eos_settings.py")
@@ -71,6 +72,45 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn("[cachyos]\nInclude = /etc/pacman.d/cachyos-mirrorlist",
                       result)
         self.assertEqual(result, repo.render(result, data))
+
+
+class PackageManifestTests(unittest.TestCase):
+    def test_all_selected_apps_and_real_manifests_have_no_blank_pacman_targets(self):
+        selected, defaults = profiles.resolve_profile(
+            ROOT, list(profiles.OPTIONAL), False
+        )
+        self.assertEqual(selected, set(profiles.OPTIONAL))
+        packages = set(defaults)
+        for name in ("sway", "foot", "fuzzel"):
+            packages.update(profiles.read_packages(
+                ROOT / f"desktop/{name}/packages.txt"
+            ))
+        packages.update(profiles.read_packages(ROOT / "apps/yazi/packages.txt"))
+        packages.add("eos-settings-tui")
+        aur = {"brave-origin-bin", "spotifast-bin", "youtfast", "zapfast-bin"}
+        official = packages - {"eos-settings-tui"} - aur
+        official.update({"base-devel", "linux-cachyos"})
+        self.assertEqual(profiles.checked_packages(official, "official"),
+                         sorted(official))
+        self.assertEqual(profiles.checked_packages(packages, "verification"),
+                         sorted(packages))
+        self.assertNotIn("", official)
+        self.assertNotIn("", packages)
+        self.assertNotIn("", profiles.read_packages(
+            ROOT / "desktop/sway/packages.txt"
+        ))
+
+    def test_blank_lines_and_comments_skip_but_malformed_names_fail(self):
+        with tempfile.TemporaryDirectory() as root:
+            manifest = Path(root) / "packages.txt"
+            manifest.write_text("  base  \n\n  \t  \n# comment\n  sway\n")
+            self.assertEqual(profiles.read_packages(manifest), {"base", "sway"})
+            manifest.write_text("base\nbad package\n")
+            with self.assertRaisesRegex(ValueError, "packages.txt:2"):
+                profiles.read_packages(manifest)
+            for value in ("", "  ", "base devel", " base"):
+                with self.subTest(value=value), self.assertRaises(ValueError):
+                    profiles.checked_packages({value}, "official")
 
 
 class CpuTests(unittest.TestCase):
