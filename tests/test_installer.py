@@ -224,7 +224,10 @@ class AurTests(unittest.TestCase):
             def run(command, **kwargs):
                 calls.append(command)
                 if command[:2] == ["git", "clone"]:
+                    (Path(command[-1]) / ".git").mkdir()
                     (Path(command[-1]) / "PKGBUILD").write_text("pkgname=brave-origin-bin\n")
+                    (Path(command[-1]) / "fix.patch").write_text("change\x1b[31m\n")
+                    (Path(command[-1]) / "binary.dat").write_bytes(b"\0data")
                 if command[:2] == ["makepkg", "--syncdeps"]:
                     archive.touch()
                 return subprocess.CompletedProcess(command, 0)
@@ -233,9 +236,11 @@ class AurTests(unittest.TestCase):
                 if command[:2] == ["git", "rev-parse"]:
                     return commit
                 if command[:2] == ["git", "ls-files"]:
-                    return b"PKGBUILD\0"
+                    return b"PKGBUILD\0fix.patch\0binary.dat\0"
                 if command[:2] == ["git", "remote"]:
                     return f"https://aur.archlinux.org/{package}.git"
+                if command[:2] == ["git", "ls-remote"]:
+                    return f"{commit}\tHEAD\n"
                 if command[:2] == ["git", "status"]:
                     return ""
                 if command[:2] == ["makepkg", "--packagelist"]:
@@ -247,31 +252,127 @@ class AurTests(unittest.TestCase):
             with mock.patch.object(sys, "argv", ["build-aur.py", "brave", "--auto"]), \
                  mock.patch.object(Path, "home", return_value=Path(root)), \
                  mock.patch("os.geteuid", return_value=1000), \
-                 mock.patch("builtins.input", return_value=commit), \
+                 mock.patch("builtins.input", return_value="SI"), \
                  mock.patch("subprocess.run", side_effect=run), \
                  mock.patch("subprocess.check_output", side_effect=check_output):
-                with self.assertRaises(SystemExit) as exit_status:
-                    runpy.run_path(str(ROOT / "tools/build-aur.py"),
-                                   run_name="__main__")
+                with contextlib.redirect_stdout(io.StringIO()) as review:
+                    with self.assertRaises(SystemExit) as exit_status:
+                        runpy.run_path(str(ROOT / "tools/build-aur.py"),
+                                       run_name="__main__")
                 self.assertEqual(exit_status.exception.code, 0)
+            self.assertIn(f"commit {commit}", review.getvalue())
+            self.assertIn("pkgname=brave-origin-bin", review.getvalue())
+            self.assertIn("--- fix.patch ---", review.getvalue())
+            self.assertIn(r"\x1b", review.getvalue())
+            self.assertNotIn("\x1b", review.getvalue())
+            self.assertIn("SHA256", review.getvalue())
             self.assertIn(["makepkg", "--verifysource"], calls)
+            self.assertIn(["git", "diff", "--quiet", "HEAD", "--"], calls)
             self.assertIn(["makepkg", "--syncdeps", "--cleanbuild"], calls)
             self.assertEqual(
                 [command[:3] for command in calls if command[0] == "sudo"],
                 [["sudo", "pacman", "-U"]]
             )
-            calls.clear()
+            for answer in ("", "yes", commit):
+                with self.subTest(answer=answer):
+                    calls.clear()
+                    with mock.patch.object(sys, "argv", ["build-aur.py", "brave", "--auto"]), \
+                         mock.patch.object(Path, "home", return_value=Path(root)), \
+                         mock.patch("os.geteuid", return_value=1000), \
+                         mock.patch("builtins.input", return_value=answer), \
+                         mock.patch("subprocess.run", side_effect=run), \
+                         mock.patch("subprocess.check_output", side_effect=check_output):
+                        with self.assertRaises(SystemExit) as cancelled:
+                            runpy.run_path(str(ROOT / "tools/build-aur.py"),
+                                           run_name="__main__")
+                        self.assertEqual(cancelled.exception.code, 3)
+                    self.assertFalse(any(command[0] in ("makepkg", "sudo")
+                                         for command in calls))
+                    self.assertTrue(any((Path(root) / ".cache/eos/aur").glob(
+                        f"{package}-*"
+                    )))
+                    if answer != "":
+                        self.assertFalse(any(command[:2] == ["git", "clone"]
+                                             for command in calls))
+
+    def test_commit_changed_after_review_or_verification_never_builds(self):
+        commit = "a" * 40
+        with tempfile.TemporaryDirectory() as root:
+            for changed_at in (2, 3, 4):
+                with self.subTest(changed_at=changed_at):
+                    calls = []
+                    revisions = 0
+
+                    def run(command, **kwargs):
+                        calls.append(command)
+                        if command[:2] == ["git", "clone"]:
+                            (Path(command[-1]) / "PKGBUILD").write_text("pkgname=brave-origin-bin\n")
+                        return subprocess.CompletedProcess(command, 0)
+
+                    def check_output(command, **kwargs):
+                        nonlocal revisions
+                        if command[:2] == ["git", "rev-parse"]:
+                            revisions += 1
+                            return "b" * 40 if revisions == changed_at else commit
+                        if command[:2] == ["git", "ls-files"]:
+                            return b"PKGBUILD\0"
+                        if command[:2] == ["git", "remote"]:
+                            return "https://aur.archlinux.org/brave-origin-bin.git"
+                        if command[:2] == ["git", "status"]:
+                            return ""
+                        raise AssertionError(command)
+
+                    with mock.patch.object(sys, "argv", ["build-aur.py", "brave", "--auto"]), \
+                         mock.patch.object(Path, "home", return_value=Path(root)), \
+                         mock.patch("os.geteuid", return_value=1000), \
+                         mock.patch("builtins.input", return_value="SI"), \
+                         mock.patch("subprocess.run", side_effect=run), \
+                         mock.patch("subprocess.check_output", side_effect=check_output):
+                        with self.assertRaisesRegex(SystemExit, "changed|does not match"):
+                            runpy.run_path(str(ROOT / "tools/build-aur.py"),
+                                           run_name="__main__")
+                    self.assertFalse(any(command[0] == "sudo" for command in calls))
+                    self.assertEqual(
+                        any(command[:2] == ["makepkg", "--syncdeps"]
+                            for command in calls), changed_at == 4
+                    )
+
+    def test_tracked_files_changed_after_source_verification_never_build(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as root:
+            def run(command, **kwargs):
+                calls.append(command)
+                if command[:2] == ["git", "clone"]:
+                    (Path(command[-1]) / "PKGBUILD").write_text(
+                        "pkgname=brave-origin-bin\n"
+                    )
+                return subprocess.CompletedProcess(
+                    command, 1 if command[:2] == ["git", "diff"] else 0
+                )
+
+            def check_output(command, **kwargs):
+                if command[:2] == ["git", "rev-parse"]:
+                    return "a" * 40
+                if command[:2] == ["git", "ls-files"]:
+                    return b"PKGBUILD\0"
+                if command[:2] == ["git", "remote"]:
+                    return "https://aur.archlinux.org/brave-origin-bin.git"
+                if command[:2] == ["git", "status"]:
+                    return ""
+                raise AssertionError(command)
+
             with mock.patch.object(sys, "argv", ["build-aur.py", "brave", "--auto"]), \
                  mock.patch.object(Path, "home", return_value=Path(root)), \
                  mock.patch("os.geteuid", return_value=1000), \
-                 mock.patch("builtins.input", return_value=""), \
+                 mock.patch("builtins.input", return_value="SI"), \
                  mock.patch("subprocess.run", side_effect=run), \
                  mock.patch("subprocess.check_output", side_effect=check_output):
-                with self.assertRaisesRegex(SystemExit, "Review not confirmed"):
+                with self.assertRaisesRegex(SystemExit, "tracked files changed"):
                     runpy.run_path(str(ROOT / "tools/build-aur.py"),
                                    run_name="__main__")
-            self.assertFalse(any(command[0] in ("makepkg", "sudo")
-                                 for command in calls))
+            self.assertIn(["makepkg", "--verifysource"], calls)
+            self.assertFalse(any(command[:2] == ["makepkg", "--syncdeps"]
+                                 or command[0] == "sudo" for command in calls))
 
 
 class SettingsBuildTests(unittest.TestCase):

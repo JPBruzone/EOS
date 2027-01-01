@@ -288,10 +288,16 @@ if aur_archives:
 
 for app in aur_missing:
     stage = f"AUR review and build ({app})"
-    subprocess.run(
+    review = subprocess.run(
         ["python3", str(project / "tools/build-aur.py"), app, "--auto"],
-        check=True,
     )
+    if review.returncode == 3:
+        raise SystemExit(
+            f"Instalación pausada durante la revisión de {app}. "
+            "Volvé a ejecutar bash install.sh --choose-apps; los paquetes "
+            "ya instalados se omiten y deberás confirmar los pendientes."
+        )
+    review.check_returncode()
 
 stage = "package verification"
 result = subprocess.run(["pacman", "-Q", *all_targets],
