@@ -71,7 +71,7 @@ if args.fetch or args.auto:
                 )
                 local = subprocess.check_output(
                     ["git", "rev-parse", "HEAD"],
-                    cwd=candidate, text=True
+                    cwd=candidate, text=True, stderr=subprocess.DEVNULL
                 ).strip()
                 upstream = subprocess.check_output(
                     ["git", "ls-remote", remote, "HEAD"], text=True
@@ -89,14 +89,22 @@ if args.fetch or args.auto:
             f"https://aur.archlinux.org/{package}.git",
             str(directory)
         ], check=True)
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "--verify", "HEAD"],
+            cwd=directory, text=True, stderr=subprocess.DEVNULL
+        ).strip()
+    except subprocess.CalledProcessError:
+        raise SystemExit(
+            f"El repositorio AUR de {package} no tiene commits; no se puede "
+            "revisar ni instalar. Volvé a ejecutar bash install.sh --choose-apps "
+            f"sin seleccionar {args.app}."
+        ) from None
     print(f"Review directory: {directory}")
     if args.fetch:
         raise SystemExit(0)
 
 if args.auto:
-    commit = subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], cwd=directory, text=True
-    ).strip()
     files = subprocess.check_output(
         ["git", "ls-files", "-z"], cwd=directory
     ).split(b"\0")

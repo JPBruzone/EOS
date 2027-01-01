@@ -214,6 +214,29 @@ class BootTests(unittest.TestCase):
 
 
 class AurTests(unittest.TestCase):
+    def test_empty_aur_repository_stops_before_review_or_build(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as root:
+            def run(command, **kwargs):
+                calls.append(command)
+                return subprocess.CompletedProcess(command, 0)
+
+            def check_output(command, **kwargs):
+                if command[:2] == ["git", "rev-parse"]:
+                    raise subprocess.CalledProcessError(128, command)
+                raise AssertionError(command)
+
+            with mock.patch.object(sys, "argv", ["build-aur.py", "youtfast", "--auto"]), \
+                 mock.patch.object(Path, "home", return_value=Path(root)), \
+                 mock.patch("os.geteuid", return_value=1000), \
+                 mock.patch("subprocess.run", side_effect=run), \
+                 mock.patch("subprocess.check_output", side_effect=check_output):
+                with self.assertRaisesRegex(SystemExit, "youtfast.*no tiene commits"):
+                    runpy.run_path(str(ROOT / "tools/build-aur.py"),
+                                   run_name="__main__")
+            self.assertFalse(any(command[0] in ("makepkg", "sudo")
+                                 for command in calls))
+
     def test_reviewed_commit_builds_as_user_and_installs_verified_package(self):
         commit = "a" * 40
         calls = []
